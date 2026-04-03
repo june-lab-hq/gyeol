@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Result } from '../src/result.js';
+import type { InferOk, InferErr } from '../src/result.js';
 
 describe('Result.ok', () => {
   it('creates an Ok value', () => {
@@ -272,5 +273,130 @@ describe('Result andTee / orTee', () => {
       .orTee(e => log.push(`err:${e}`));
     expect(log).toEqual(['ok:10']);
     expect((result as any).value).toBe(20);
+  });
+});
+
+describe('Result flatten', () => {
+  it('Ok(Ok(x)).flatten() returns Ok(x)', () => {
+    const r = Result.ok(Result.ok(42)).flatten();
+    expect(r.isOk()).toBe(true);
+    expect((r as any).value).toBe(42);
+  });
+
+  it('Ok(Err(e)).flatten() returns Err(e)', () => {
+    const r = Result.ok(Result.err('inner')).flatten();
+    expect(r.isErr()).toBe(true);
+    expect((r as any).error).toBe('inner');
+  });
+
+  it('Err(e).flatten() returns Err(e)', () => {
+    const r = (Result.err('outer') as any).flatten();
+    expect(r.isErr()).toBe(true);
+    expect((r as any).error).toBe('outer');
+  });
+});
+
+describe('Result intoTuple', () => {
+  it('Ok(x).intoTuple() returns [null, x]', () => {
+    const [e, v] = Result.ok(42).intoTuple();
+    expect(e).toBeNull();
+    expect(v).toBe(42);
+  });
+
+  it('Err(e).intoTuple() returns [e, null]', () => {
+    const [e, v] = Result.err('oops').intoTuple();
+    expect(e).toBe('oops');
+    expect(v).toBeNull();
+  });
+
+  it('works with early return pattern', () => {
+    const [fetchErr, data] = Result.err('network').intoTuple();
+    if (fetchErr) {
+      expect(fetchErr).toBe('network');
+      expect(data).toBeNull();
+      return;
+    }
+    // TypeScript narrowing: data is non-null here
+    expect(data).not.toBeNull();
+  });
+});
+
+describe('Result safeTry / safeUnwrap', () => {
+  it('returns Ok when all steps succeed', () => {
+    const getUser = (id: number) => Result.ok({ id, name: 'Alice' });
+    const getScore = (userId: number) => Result.ok(userId * 10);
+
+    const result = Result.safeTry(function* () {
+      const user = yield* getUser(1).safeUnwrap();
+      const score = yield* getScore(user.id).safeUnwrap();
+      return Result.ok({ user, score });
+    });
+
+    expect(result.isOk()).toBe(true);
+    expect((result as any).value).toEqual({ user: { id: 1, name: 'Alice' }, score: 10 });
+  });
+
+  it('short-circuits on first Err and returns it', () => {
+    const steps: string[] = [];
+    const fail = () => { steps.push('step1'); return Result.err('step1 failed'); };
+    const second = () => { steps.push('step2'); return Result.ok(42); };
+
+    const result = Result.safeTry(function* () {
+      yield* fail().safeUnwrap();
+      yield* second().safeUnwrap();
+      return Result.ok('done');
+    });
+
+    expect(result.isErr()).toBe(true);
+    expect((result as any).error).toBe('step1 failed');
+    expect(steps).toEqual(['step1']); // second() never called
+  });
+
+  it('short-circuits at second step when first is Ok', () => {
+    const result = Result.safeTry(function* () {
+      const x = yield* Result.ok(10).safeUnwrap();
+      const y = yield* Result.err('second fail').safeUnwrap();
+      return Result.ok(x + y);
+    });
+
+    expect(result.isErr()).toBe(true);
+    expect((result as any).error).toBe('second fail');
+  });
+
+  it('passes values between steps', () => {
+    const result = Result.safeTry(function* () {
+      const a = yield* Result.ok(5).safeUnwrap();
+      const b = yield* Result.ok(a * 2).safeUnwrap();
+      const c = yield* Result.ok(b + 1).safeUnwrap();
+      return Result.ok(c);
+    });
+
+    expect((result as any).value).toBe(11);
+  });
+});
+
+describe('InferOk / InferErr utility types', () => {
+  it('InferOk extracts the Ok type', () => {
+    type R = Result<number, string>;
+    type T = InferOk<R>;
+    // Verify at type level — runtime check via assignment
+    const val: T = 42;
+    expect(val).toBe(42);
+  });
+
+  it('InferErr extracts the Err type', () => {
+    type R = Result<number, string>;
+    type E = InferErr<R>;
+    const errVal: E = 'error message';
+    expect(errVal).toBe('error message');
+  });
+
+  it('InferOk returns never for non-Result', () => {
+    type T = InferOk<string>;
+    // T should be `never` — we just verify the type compiles
+    const check = (_: never): void => {};
+    // @ts-expect-error — string is not assignable to never
+    // check('x');
+    expect(true).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Option, none } from '../src/option.js';
+import type { InferSome } from '../src/option.js';
 
 describe('Option.some', () => {
   it('creates a Some value', () => {
@@ -172,5 +173,32 @@ describe('Option andTee / orTee', () => {
       .orTee(() => log.push('none'));
     expect(log).toEqual(['some:5']);
     expect((result as any).value).toBe(15);
+  });
+});
+
+describe('Option flatten', () => {
+  it('Some(Some(x)).flatten() returns Some(x)', () => {
+    const o = Option.some(Option.some(42)).flatten();
+    expect(o.isSome()).toBe(true);
+    expect((o as any).value).toBe(42);
+  });
+
+  it('Some(none).flatten() returns None', () => {
+    const o = Option.some(none).flatten();
+    expect(o.isNone()).toBe(true);
+  });
+
+  it('none.flatten() returns None', () => {
+    const o = none.flatten();
+    expect(o.isNone()).toBe(true);
+  });
+});
+
+describe('InferSome utility type', () => {
+  it('InferSome extracts the Some type', () => {
+    type O = Option<string>;
+    type T = InferSome<O>;
+    const val: T = 'hello';
+    expect(val).toBe('hello');
   });
 });

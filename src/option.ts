@@ -5,6 +5,9 @@
 
 export type Option<T> = Some<T> | None;
 
+/** Infer the Some value type from an Option. */
+export type InferSome<O> = O extends Option<infer T> ? T : never;
+
 export interface Some<T> {
   readonly _tag: 'Some';
   readonly value: T;
@@ -18,6 +21,7 @@ export interface Some<T> {
   expect(message: string): T;
   unwrapOr(_fallback: T): T;
   match<U>(cases: { some: (value: T) => U; none: () => U }): U;
+  flatten(): T extends Option<infer U> ? Option<U> : never;
 }
 
 export interface None {
@@ -32,6 +36,7 @@ export interface None {
   expect(message: string): never;
   unwrapOr<T>(fallback: T): T;
   match<U>(cases: { some: (value: never) => U; none: () => U }): U;
+  flatten(): None;
 }
 
 /** Type guard: narrows Option to Some */
@@ -58,6 +63,7 @@ function some<T>(value: T): Some<T> {
     expect(_message: string): T { return value; },
     unwrapOr(_fallback: T): T { return value; },
     match<U>(cases: { some: (value: T) => U; none: () => U }): U { return cases.some(value); },
+    flatten() { return value as ReturnType<Some<T>['flatten']>; },
   };
   return self;
 }
@@ -74,6 +80,7 @@ const noneInstance: None = {
   expect(message: string): never { throw new Error(message); },
   unwrapOr<T>(fallback: T): T { return fallback; },
   match<U>(cases: { some: (value: never) => U; none: () => U }): U { return cases.none(); },
+  flatten(): None { return noneInstance; },
 };
 
 /** Singleton None value */

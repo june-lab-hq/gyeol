@@ -5,6 +5,12 @@
 
 export type Result<T, E> = Ok<T> | Err<E>;
 
+/** Infer the Ok value type from a Result. */
+export type InferOk<R> = R extends Result<infer T, unknown> ? T : never;
+
+/** Infer the Err value type from a Result. */
+export type InferErr<R> = R extends Result<unknown, infer E> ? E : never;
+
 export interface Ok<T> {
   readonly _tag: 'Ok';
   readonly value: T;
@@ -21,6 +27,9 @@ export interface Ok<T> {
   unwrapErr(): never;
   unwrapOr(_fallback: T): T;
   match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U;
+  flatten(): T extends Result<infer U, infer F> ? Result<U, F> : never;
+  intoTuple(): [null, T];
+  safeUnwrap(): Generator<never, T, void>;
 }
 
 export interface Err<E> {
@@ -39,6 +48,9 @@ export interface Err<E> {
   unwrapErr(): E;
   unwrapOr<T>(fallback: T): T;
   match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U;
+  flatten(): Err<E>;
+  intoTuple(): [E, null];
+  safeUnwrap(): Generator<Err<E>, never, void>;
 }
 
 /** Type guard: narrows Result to Ok */
@@ -68,6 +80,9 @@ function ok<T>(value: T): Ok<T> {
     unwrapErr(): never { throw new Error(`Called unwrapErr() on an Ok value: ${String(value)}`); },
     unwrapOr(_fallback: T): T { return value; },
     match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U { return cases.ok(value); },
+    flatten() { return value as ReturnType<Ok<T>['flatten']>; },
+    intoTuple(): [null, T] { return [null, value]; },
+    *safeUnwrap(): Generator<never, T, void> { return value; },
   };
   return self;
 }
@@ -89,6 +104,13 @@ function err<E>(error: E): Err<E> {
     unwrapErr(): E { return error; },
     unwrapOr<T>(fallback: T): T { return fallback; },
     match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U { return cases.err(error); },
+    flatten(): Err<E> { return self; },
+    intoTuple(): [E, null] { return [error, null]; },
+    *safeUnwrap(): Generator<Err<E>, never, void> {
+      yield self;
+      // unreachable — yield exits the outer generator via safeTry
+      throw new Error('unreachable');
+    },
   };
   return self;
 }
@@ -155,4 +177,27 @@ function allSettled<T, E>(results: readonly Result<T, E>[]): Result<T[], E[]> {
   return errors.length > 0 ? err(errors) : ok(values);
 }
 
-export const Result = { ok, err, fromThrowable, fromPromise, all, allSettled };
+/**
+ * Generator-based do-notation for Result chaining.
+ * Emulates Rust's `?` operator — any Err short-circuits and is returned immediately.
+ *
+ * @example
+ * const result = safeTry(function* () {
+ *   const user = yield* getUser(id).safeUnwrap();
+ *   const profile = yield* getProfile(user.id).safeUnwrap();
+ *   return Result.ok({ user, profile });
+ * });
+ */
+function safeTry<T, E>(
+  fn: () => Generator<Err<E>, Result<T, E>, void>,
+): Result<T, E> {
+  const gen = fn();
+  let step = gen.next();
+  while (!step.done) {
+    // Generator yielded an Err — short-circuit
+    return step.value as Err<E>;
+  }
+  return step.value as Result<T, E>;
+}
+
+export const Result = { ok, err, fromThrowable, fromPromise, all, allSettled, safeTry };
