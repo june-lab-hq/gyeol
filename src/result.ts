@@ -16,6 +16,9 @@ export interface Ok<T> {
   orElse<U, F>(fn: (error: never) => Result<U, F>): Ok<T>;
   andTee(fn: (value: T) => void): Ok<T>;
   orTee(fn: (error: never) => void): Ok<T>;
+  unwrap(): T;
+  expect(message: string): T;
+  unwrapErr(): never;
   unwrapOr(_fallback: T): T;
   match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U;
 }
@@ -31,6 +34,9 @@ export interface Err<E> {
   orElse<T, F>(fn: (error: E) => Result<T, F>): Result<T, F>;
   andTee(fn: (value: never) => void): Err<E>;
   orTee(fn: (error: E) => void): Err<E>;
+  unwrap(): never;
+  expect(message: string): never;
+  unwrapErr(): E;
   unwrapOr<T>(fallback: T): T;
   match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U;
 }
@@ -57,6 +63,9 @@ function ok<T>(value: T): Ok<T> {
     orElse<U, F>(_fn: (error: never) => Result<U, F>): Ok<T> { return self; },
     andTee(fn: (value: T) => void): Ok<T> { fn(value); return self; },
     orTee(_fn: (error: never) => void): Ok<T> { return self; },
+    unwrap(): T { return value; },
+    expect(_message: string): T { return value; },
+    unwrapErr(): never { throw new Error(`Called unwrapErr() on an Ok value: ${String(value)}`); },
     unwrapOr(_fallback: T): T { return value; },
     match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U { return cases.ok(value); },
   };
@@ -75,6 +84,9 @@ function err<E>(error: E): Err<E> {
     orElse<T, F>(fn: (error: E) => Result<T, F>): Result<T, F> { return fn(error); },
     andTee(_fn: (value: never) => void): Err<E> { return self; },
     orTee(fn: (error: E) => void): Err<E> { fn(error); return self; },
+    unwrap(): never { throw new Error(`Called unwrap() on an Err value: ${String(error)}`); },
+    expect(message: string): never { throw new Error(message); },
+    unwrapErr(): E { return error; },
     unwrapOr<T>(fallback: T): T { return fallback; },
     match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U { return cases.err(error); },
   };

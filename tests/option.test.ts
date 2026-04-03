@@ -115,6 +115,24 @@ describe('Option.all', () => {
   });
 });
 
+describe('Option unwrap / expect', () => {
+  it('unwrap returns value on Some', () => {
+    expect(Option.some(42).unwrap()).toBe(42);
+  });
+
+  it('unwrap throws on None', () => {
+    expect(() => Option.none.unwrap()).toThrow('None');
+  });
+
+  it('expect returns value on Some', () => {
+    expect(Option.some(42).expect('must have value')).toBe(42);
+  });
+
+  it('expect throws with custom message on None', () => {
+    expect(() => Option.none.expect('no value found')).toThrow('no value found');
+  });
+});
+
 describe('Option andTee / orTee', () => {
   it('andTee calls fn with value on Some and returns same Some', () => {
     const calls: number[] = [];

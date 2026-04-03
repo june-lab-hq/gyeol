@@ -180,6 +180,32 @@ describe('Result.all', () => {
   });
 });
 
+describe('Result unwrap / expect / unwrapErr', () => {
+  it('unwrap returns value on Ok', () => {
+    expect(Result.ok(42).unwrap()).toBe(42);
+  });
+
+  it('unwrap throws on Err', () => {
+    expect(() => Result.err('oops').unwrap()).toThrow('oops');
+  });
+
+  it('expect returns value on Ok', () => {
+    expect(Result.ok(42).expect('must succeed')).toBe(42);
+  });
+
+  it('expect throws with custom message on Err', () => {
+    expect(() => Result.err('x').expect('custom message')).toThrow('custom message');
+  });
+
+  it('unwrapErr returns error on Err', () => {
+    expect(Result.err('fail').unwrapErr()).toBe('fail');
+  });
+
+  it('unwrapErr throws on Ok', () => {
+    expect(() => Result.ok(42).unwrapErr()).toThrow('unwrapErr');
+  });
+});
+
 describe('Result andTee / orTee', () => {
   it('andTee calls fn with value on Ok and returns same Ok', () => {
     const calls: number[] = [];

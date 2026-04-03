@@ -14,6 +14,8 @@ export interface Some<T> {
   flatMap<U>(fn: (value: T) => Option<U>): Option<U>;
   andTee(fn: (value: T) => void): Some<T>;
   orTee(fn: () => void): Some<T>;
+  unwrap(): T;
+  expect(message: string): T;
   unwrapOr(_fallback: T): T;
   match<U>(cases: { some: (value: T) => U; none: () => U }): U;
 }
@@ -26,6 +28,8 @@ export interface None {
   flatMap<U>(fn: (value: never) => Option<U>): None;
   andTee(fn: (value: never) => void): None;
   orTee(fn: () => void): None;
+  unwrap(): never;
+  expect(message: string): never;
   unwrapOr<T>(fallback: T): T;
   match<U>(cases: { some: (value: never) => U; none: () => U }): U;
 }
@@ -50,6 +54,8 @@ function some<T>(value: T): Some<T> {
     flatMap<U>(fn: (value: T) => Option<U>): Option<U> { return fn(value); },
     andTee(fn: (value: T) => void): Some<T> { fn(value); return self; },
     orTee(_fn: () => void): Some<T> { return self; },
+    unwrap(): T { return value; },
+    expect(_message: string): T { return value; },
     unwrapOr(_fallback: T): T { return value; },
     match<U>(cases: { some: (value: T) => U; none: () => U }): U { return cases.some(value); },
   };
@@ -64,6 +70,8 @@ const noneInstance: None = {
   flatMap<U>(_fn: (value: never) => Option<U>): None { return noneInstance; },
   andTee(_fn: (value: never) => void): None { return noneInstance; },
   orTee(fn: () => void): None { fn(); return noneInstance; },
+  unwrap(): never { throw new Error('Called unwrap() on a None value'); },
+  expect(message: string): never { throw new Error(message); },
   unwrapOr<T>(fallback: T): T { return fallback; },
   match<U>(cases: { some: (value: never) => U; none: () => U }): U { return cases.none(); },
 };
