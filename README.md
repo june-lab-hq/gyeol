@@ -1,125 +1,86 @@
 # gyeol (결, 結)
 
-> Modern TypeScript Result/Option type library — ESM-first, zero dependencies, < 2KB
-
-gyeol is a sister project of [juna](https://github.com/june-lab-hq/juna). The name comes from the Korean word for "result" (결과, gyeolgwa), sharing the same Korean naming convention.
-
-## Why gyeol?
-
-| | neverthrow | Effect-TS | gyeol |
-|---|---|---|---|
-| Bundle size | ~4KB | ~100KB+ | < 2KB |
-| ESM-native | ❌ (CommonJS first) | ⚠️ | ✅ |
-| Zero deps | ✅ | ❌ | ✅ |
-| FP paradigm required | No | Yes | No |
-| TypeScript inference | Good | Excellent | Excellent |
-
-## Installation
+> Lightweight TypeScript Result/Option library — zero deps, ESM-first, < 2KB
 
 ```bash
 npm install gyeol
 ```
 
-## Quick Start
+Named after the Korean word for "result" (결과, *gyeolgwa*) — first character, same naming line as [juna](https://github.com/june-lab-hq/juna).
+
+## Why
+
+- **Zero dependencies**
+- **ESM-first**, dual CJS export
+- **< 2KB** minified+gzipped
+- **TypeScript-first** — full inference, no `any`
+- Simpler API than neverthrow, lower barrier than Effect-TS
+
+## Usage
 
 ```typescript
-import { ok, err, fromThrowable, fromPromise } from "gyeol";
-import { some, none, fromNullable } from "gyeol";
+import { Result, Option, isOk, isErr, isSome, isNone } from 'gyeol';
 
-// Result<T, E>
-const result = ok(42);
-const failure = err("something went wrong");
+// Result: Ok or Err
+const parsed = Result.fromThrowable(() => JSON.parse(input));
 
-// Chaining
-const doubled = ok(21)
-  .map((x) => x * 2)
-  .unwrapOr(0); // 42
-
-// Error transformation
-const mapped = err(404)
-  .mapErr((code) => `HTTP ${code}`)
-  .match(
-    (v) => `value: ${v}`,
-    (e) => `error: ${e}` // "error: HTTP 404"
-  );
-
-// Wrap a throwing function
-const parsed = fromThrowable(() => JSON.parse(rawJson));
-if (parsed.isOk()) {
-  console.log(parsed.value);
+if (isOk(parsed)) {
+  console.log(parsed.value);  // narrowed to Ok<T>
 } else {
-  console.error(parsed.error);
+  console.error(parsed.error);  // narrowed to Err<E>
 }
 
-// Wrap a Promise
-const fetched = await fromPromise(fetch("/api/data").then((r) => r.json()));
+// Chaining
+const result = Result.ok(2)
+  .map(x => x * 3)           // Ok(6)
+  .flatMap(x => x > 5 ? Result.ok(x) : Result.err('too small'))
+  .match({
+    ok: v => `value: ${v}`,
+    err: e => `error: ${e}`,
+  });
 
-// Option<T>
-const name = fromNullable(user.name); // Some("Alice") or None
-const upper = name
-  .map((n) => n.toUpperCase())
-  .unwrapOr("anonymous"); // "ALICE" or "anonymous"
+// fromPromise
+const r = await Result.fromPromise(fetch('/api/data'), e => new NetworkError(e));
+
+// Option: Some or None
+const maybeUser = Option.fromNullable(users.find(u => u.id === id));
+
+const name = maybeUser
+  .map(u => u.name)
+  .unwrapOr('Anonymous');
+
+if (isSome(maybeUser)) {
+  console.log(maybeUser.value);  // narrowed to Some<User>
+}
 ```
 
 ## API
 
-### Result\<T, E\>
+### Result
 
-`Result<T, E>` is either `Ok<T>` (success) or `Err<E>` (failure).
+| Function | Description |
+|---|---|
+| `Result.ok(value)` | Create an Ok result |
+| `Result.err(error)` | Create an Err result |
+| `Result.fromThrowable(fn, mapErr?)` | Wrap a throwing function |
+| `Result.fromPromise(promise, mapErr?)` | Wrap a Promise |
+| `isOk(result)` | Type guard — narrows to Ok |
+| `isErr(result)` | Type guard — narrows to Err |
 
-#### Factory functions
+**Methods on Ok/Err:** `map`, `flatMap`, `mapErr`, `unwrapOr`, `match`, `isOk`, `isErr`
 
-```typescript
-ok<T>(value: T): Ok<T>
-err<E>(error: E): Err<E>
-fromThrowable<T, E>(fn: () => T, mapError?: (e: unknown) => E): Result<T, E>
-fromPromise<T, E>(promise: Promise<T>, mapError?: (e: unknown) => E): Promise<Result<T, E>>
-```
+### Option
 
-#### Methods
+| Function | Description |
+|---|---|
+| `Option.some(value)` | Create a Some option |
+| `Option.none` | The singleton None value |
+| `Option.fromNullable(value)` | Wrap a nullable value |
+| `isSome(option)` | Type guard — narrows to Some |
+| `isNone(option)` | Type guard — narrows to None |
 
-| Method | Ok\<T\> | Err\<E\> |
-|---|---|---|
-| `isOk()` | `true` | `false` |
-| `isErr()` | `false` | `true` |
-| `map(fn)` | `Ok<U>` (applies fn) | passes through |
-| `flatMap(fn)` | `Result<U, E>` (applies fn) | passes through |
-| `mapErr(fn)` | passes through | `Err<F>` (applies fn) |
-| `unwrapOr(fallback)` | returns value | returns fallback |
-| `match(onOk, onErr)` | calls onOk | calls onErr |
-
-### Option\<T\>
-
-`Option<T>` is either `Some<T>` (value present) or `None` (absent).
-
-#### Factory functions
-
-```typescript
-some<T>(value: T): Some<T>
-none: None                              // singleton
-fromNullable<T>(value: T | null | undefined): Option<T>
-```
-
-#### Methods
-
-| Method | Some\<T\> | None |
-|---|---|---|
-| `isSome()` | `true` | `false` |
-| `isNone()` | `false` | `true` |
-| `map(fn)` | `Some<U>` (applies fn) | passes through |
-| `flatMap(fn)` | `Option<U>` (applies fn) | passes through |
-| `unwrapOr(fallback)` | returns value | returns fallback |
-| `match(onSome, onNone)` | calls onSome | calls onNone |
-
-## Design Principles
-
-- **Zero dependencies** — no runtime dependencies, ever
-- **ESM-first** — native ES modules with CJS dual export
-- **Tree-shakeable** — unused exports are dropped by bundlers
-- **TypeScript-first** — precise inference, no `any` leakage
-- **Small bundle** — < 2KB minified + gzipped
-- **No FP required** — familiar OOP-style method chaining
+**Methods on Some/None:** `map`, `flatMap`, `unwrapOr`, `match`, `isSome`, `isNone`
 
 ## License
 
-MIT © June Lab
+MIT

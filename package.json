@@ -1,58 +1,43 @@
 {
   "name": "gyeol",
   "version": "0.1.0",
-  "description": "Modern TypeScript Result/Option type library — ESM-first, zero dependencies, < 2KB",
+  "description": "Lightweight TypeScript Result/Option library — zero deps, ESM-first, < 2KB",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     }
   },
+  "files": [
+    "dist"
+  ],
   "sideEffects": false,
-  "files": ["dist", "README.md", "LICENSE"],
-  "engines": {
-    "node": ">=18.0.0"
-  },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
-    "typescript",
     "result",
     "option",
-    "error-handling",
+    "typescript",
     "functional",
-    "esm",
-    "zero-dependencies",
-    "neverthrow"
+    "error-handling"
   ],
-  "author": "Hyunjune Kim <june.lab.hq@gmail.com>",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/june-lab-hq/gyeol"
-  },
-  "homepage": "https://github.com/june-lab-hq/gyeol#readme",
-  "bugs": {
-    "url": "https://github.com/june-lab-hq/gyeol/issues"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
   "devDependencies": {
-    "@vitest/coverage-v8": "^1.6.0",
-    "tsup": "^8.3.0",
+    "tsup": "^8.0.0",
     "typescript": "^5.7.0",
-    "vitest": "^1.6.0"
+    "vitest": "^3.0.0"
   }
 }

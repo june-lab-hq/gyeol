@@ -1,187 +1,87 @@
-import { describe, it, expect, vi } from "vitest";
-import {
-  some,
-  none,
-  Some,
-  None,
-  fromNullable,
-  type Option,
-} from "../src/option.js";
+import { describe, it, expect } from 'vitest';
+import { Option, none } from '../src/option.js';
 
-describe("some()", () => {
-  it("creates a Some instance with the given value", () => {
-    const o = some(42);
-    expect(o).toBeInstanceOf(Some);
-    expect(o.value).toBe(42);
-    expect(o._tag).toBe("Some");
+describe('Option.some', () => {
+  it('creates a Some value', () => {
+    const o = Option.some(42);
+    expect(o.isSome()).toBe(true);
+    expect(o.isNone()).toBe(false);
+    expect((o as any).value).toBe(42);
   });
 
-  it("works with various value types", () => {
-    expect(some("hello").value).toBe("hello");
-    expect(some(false).value).toBe(false);
-    expect(some({ a: 1 }).value).toEqual({ a: 1 });
-  });
-});
-
-describe("none", () => {
-  it("is a None singleton", () => {
-    expect(none).toBeInstanceOf(None);
-    expect(none._tag).toBe("None");
+  it('map transforms value', () => {
+    const o = Option.some(3).map(x => x * 2);
+    expect((o as any).value).toBe(6);
   });
 
-  it("is always the same instance", () => {
-    expect(none).toBe(none);
-  });
-});
-
-describe("Some#isSome / isNone", () => {
-  it("isSome returns true for Some", () => {
-    expect(some(1).isSome()).toBe(true);
+  it('flatMap chains', () => {
+    const o = Option.some(1).flatMap(x => Option.some(x + 9));
+    expect((o as any).value).toBe(10);
   });
 
-  it("isNone returns false for Some", () => {
-    expect(some(1).isNone()).toBe(false);
-  });
-});
-
-describe("None#isSome / isNone", () => {
-  it("isSome returns false for None", () => {
-    expect(none.isSome()).toBe(false);
+  it('flatMap returns none when fn returns none', () => {
+    const o = Option.some(1).flatMap(() => none);
+    expect(o.isNone()).toBe(true);
   });
 
-  it("isNone returns true for None", () => {
-    expect(none.isNone()).toBe(true);
-  });
-});
-
-describe("Some#map", () => {
-  it("transforms the value", () => {
-    const o = some(2).map((x) => x * 5);
-    expect(o).toBeInstanceOf(Some);
-    expect(o.value).toBe(10);
+  it('unwrapOr returns value', () => {
+    expect(Option.some(5).unwrapOr(0)).toBe(5);
   });
 
-  it("inference works correctly", () => {
-    const o: Some<string> = some(42).map((x) => x.toString());
-    expect(o.value).toBe("42");
-  });
-});
-
-describe("None#map", () => {
-  it("passes through without calling the function", () => {
-    const fn = vi.fn();
-    const o = none.map(fn);
-    expect(fn).not.toHaveBeenCalled();
-    expect(o).toBeInstanceOf(None);
-  });
-});
-
-describe("Some#flatMap", () => {
-  it("chains into a Some", () => {
-    const o = some(3).flatMap((x) => some(x + 1));
-    expect(o).toBeInstanceOf(Some);
-    expect((o as Some<number>).value).toBe(4);
-  });
-
-  it("chains into None", () => {
-    const o = some(3).flatMap(() => none);
-    expect(o).toBeInstanceOf(None);
-  });
-});
-
-describe("None#flatMap", () => {
-  it("passes through without calling the function", () => {
-    const fn = vi.fn();
-    const o = none.flatMap(fn);
-    expect(fn).not.toHaveBeenCalled();
-    expect(o).toBeInstanceOf(None);
-  });
-});
-
-describe("Some#unwrapOr", () => {
-  it("returns the contained value", () => {
-    expect(some(7).unwrapOr(0)).toBe(7);
-  });
-});
-
-describe("None#unwrapOr", () => {
-  it("returns the fallback value", () => {
-    expect(none.unwrapOr(99)).toBe(99);
-  });
-
-  it("returns the fallback for any type", () => {
-    expect(none.unwrapOr("default")).toBe("default");
-  });
-});
-
-describe("Some#match", () => {
-  it("calls onSome and returns its result", () => {
-    const result = some(4).match(
-      (v) => v * 2,
-      () => 0
-    );
+  it('match calls some branch', () => {
+    const result = Option.some(7).match({ some: v => v + 1, none: () => 0 });
     expect(result).toBe(8);
   });
 });
 
-describe("None#match", () => {
-  it("calls onNone and returns its result", () => {
-    const result = none.match(
-      (v) => `some: ${v}`,
-      () => "nothing"
-    );
-    expect(result).toBe("nothing");
+describe('none', () => {
+  it('is a None value', () => {
+    expect(none.isSome()).toBe(false);
+    expect(none.isNone()).toBe(true);
+  });
+
+  it('map is identity for none', () => {
+    expect(none.map(x => x).isNone()).toBe(true);
+  });
+
+  it('flatMap is identity for none', () => {
+    expect(none.flatMap(() => Option.some(1)).isNone()).toBe(true);
+  });
+
+  it('unwrapOr returns fallback', () => {
+    expect(none.unwrapOr(99)).toBe(99);
+  });
+
+  it('match calls none branch', () => {
+    const result = none.match({ some: () => 'yes', none: () => 'no' });
+    expect(result).toBe('no');
+  });
+
+  it('is a singleton', () => {
+    expect(none).toBe(Option.none);
   });
 });
 
-describe("fromNullable", () => {
-  it("returns Some for a truthy value", () => {
-    const o = fromNullable(42);
-    expect(o).toBeInstanceOf(Some);
-    expect((o as Some<number>).value).toBe(42);
+describe('Option.fromNullable', () => {
+  it('returns some for non-null value', () => {
+    const o = Option.fromNullable('hello');
+    expect(o.isSome()).toBe(true);
+    expect((o as any).value).toBe('hello');
   });
 
-  it("returns Some for 0 (falsy but not nullish)", () => {
-    const o = fromNullable(0);
-    expect(o).toBeInstanceOf(Some);
-    expect((o as Some<number>).value).toBe(0);
+  it('returns none for null', () => {
+    expect(Option.fromNullable(null).isNone()).toBe(true);
   });
 
-  it("returns Some for empty string (falsy but not nullish)", () => {
-    const o = fromNullable("");
-    expect(o).toBeInstanceOf(Some);
-    expect((o as Some<string>).value).toBe("");
+  it('returns none for undefined', () => {
+    expect(Option.fromNullable(undefined).isNone()).toBe(true);
   });
 
-  it("returns Some for false (falsy but not nullish)", () => {
-    const o = fromNullable(false);
-    expect(o).toBeInstanceOf(Some);
-    expect((o as Some<boolean>).value).toBe(false);
+  it('returns some for 0', () => {
+    expect(Option.fromNullable(0).isSome()).toBe(true);
   });
 
-  it("returns None for null", () => {
-    expect(fromNullable(null)).toBeInstanceOf(None);
-  });
-
-  it("returns None for undefined", () => {
-    expect(fromNullable(undefined)).toBeInstanceOf(None);
-  });
-});
-
-describe("Option type guard narrowing", () => {
-  function describe(o: Option<number>): string {
-    if (o.isSome()) {
-      return `some: ${o.value}`;
-    } else {
-      return "none";
-    }
-  }
-
-  it("narrows to Some inside isSome() branch", () => {
-    expect(describe(some(5))).toBe("some: 5");
-  });
-
-  it("narrows to None inside isNone() branch", () => {
-    expect(describe(none)).toBe("none");
+  it('returns some for empty string', () => {
+    expect(Option.fromNullable('').isSome()).toBe(true);
   });
 });

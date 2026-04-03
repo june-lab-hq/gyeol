@@ -1,138 +1,100 @@
 /**
- * Represents a successful computation containing a value of type T.
+ * gyeol - Result<T, E> type
+ * Represents a computation that may succeed (Ok) or fail (Err).
  */
-export class Ok<T> {
-  readonly _tag = "Ok" as const;
 
-  constructor(readonly value: T) {}
-
-  /** Returns true if this is an Ok variant. */
-  isOk(): this is Ok<T> {
-    return true;
-  }
-
-  /** Returns false since this is not an Err variant. */
-  isErr(): false {
-    return false;
-  }
-
-  /** Transforms the contained value using the provided function. */
-  map<U>(fn: (value: T) => U): Ok<U> {
-    return new Ok(fn(this.value));
-  }
-
-  /** Chains a computation that returns a Result. */
-  flatMap<U, E>(fn: (value: T) => Result<U, E>): Result<U, E> {
-    return fn(this.value);
-  }
-
-  /** No-op for Ok: passes through unchanged. */
-  mapErr<F>(_fn: (error: never) => F): Ok<T> {
-    return this;
-  }
-
-  /** Returns the contained value since this is Ok. */
-  unwrapOr(_fallback: T): T {
-    return this.value;
-  }
-
-  /** Pattern-matches on the variant; calls onOk with the value. */
-  match<U>(onOk: (value: T) => U, _onErr: (error: never) => U): U {
-    return onOk(this.value);
-  }
-}
-
-/**
- * Represents a failed computation containing an error of type E.
- */
-export class Err<E> {
-  readonly _tag = "Err" as const;
-
-  constructor(readonly error: E) {}
-
-  /** Returns false since this is not an Ok variant. */
-  isOk(): false {
-    return false;
-  }
-
-  /** Returns true if this is an Err variant. */
-  isErr(): this is Err<E> {
-    return true;
-  }
-
-  /** No-op for Err: passes through unchanged. */
-  map<U>(_fn: (value: never) => U): Err<E> {
-    return this;
-  }
-
-  /** No-op for Err: passes through unchanged. */
-  flatMap<U>(_fn: (value: never) => Result<U, E>): Err<E> {
-    return this;
-  }
-
-  /** Transforms the contained error using the provided function. */
-  mapErr<F>(fn: (error: E) => F): Err<F> {
-    return new Err(fn(this.error));
-  }
-
-  /** Returns the fallback value since this is Err. */
-  unwrapOr<T>(fallback: T): T {
-    return fallback;
-  }
-
-  /** Pattern-matches on the variant; calls onErr with the error. */
-  match<U>(_onOk: (value: never) => U, onErr: (error: E) => U): U {
-    return onErr(this.error);
-  }
-}
-
-/**
- * A discriminated union representing either a success (Ok<T>) or failure (Err<E>).
- */
 export type Result<T, E> = Ok<T> | Err<E>;
 
-/**
- * Constructs an Ok variant wrapping the given value.
- */
-export function ok<T>(value: T): Ok<T> {
-  return new Ok(value);
+export interface Ok<T> {
+  readonly _tag: 'Ok';
+  readonly value: T;
+  isOk(): boolean;
+  isErr(): boolean;
+  map<U>(fn: (value: T) => U): Ok<U>;
+  flatMap<U, F>(fn: (value: T) => Result<U, F>): Result<U, F>;
+  mapErr<F>(fn: (error: never) => F): Ok<T>;
+  unwrapOr(_fallback: T): T;
+  match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U;
+}
+
+export interface Err<E> {
+  readonly _tag: 'Err';
+  readonly error: E;
+  isOk(): boolean;
+  isErr(): boolean;
+  map<U>(fn: (value: never) => U): Err<E>;
+  flatMap<U, F>(fn: (value: never) => Result<U, F>): Err<E>;
+  mapErr<F>(fn: (error: E) => F): Err<F>;
+  unwrapOr<T>(fallback: T): T;
+  match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U;
+}
+
+/** Type guard: narrows Result to Ok */
+export function isOk<T, E>(result: Result<T, E>): result is Ok<T> {
+  return result._tag === 'Ok';
+}
+
+/** Type guard: narrows Result to Err */
+export function isErr<T, E>(result: Result<T, E>): result is Err<E> {
+  return result._tag === 'Err';
+}
+
+function ok<T>(value: T): Ok<T> {
+  const self: Ok<T> = {
+    _tag: 'Ok',
+    value,
+    isOk() { return true; },
+    isErr() { return false; },
+    map<U>(fn: (value: T) => U): Ok<U> { return ok(fn(value)); },
+    flatMap<U, F>(fn: (value: T) => Result<U, F>): Result<U, F> { return fn(value); },
+    mapErr<F>(_fn: (error: never) => F): Ok<T> { return self; },
+    unwrapOr(_fallback: T): T { return value; },
+    match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U { return cases.ok(value); },
+  };
+  return self;
+}
+
+function err<E>(error: E): Err<E> {
+  const self: Err<E> = {
+    _tag: 'Err',
+    error,
+    isOk() { return false; },
+    isErr() { return true; },
+    map<U>(_fn: (value: never) => U): Err<E> { return self; },
+    flatMap<U, F>(_fn: (value: never) => Result<U, F>): Err<E> { return self; },
+    mapErr<F>(fn: (error: E) => F): Err<F> { return err(fn(error)); },
+    unwrapOr<T>(fallback: T): T { return fallback; },
+    match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U { return cases.err(error); },
+  };
+  return self;
 }
 
 /**
- * Constructs an Err variant wrapping the given error.
+ * Wraps a throwing function into a Result.
  */
-export function err<E>(error: E): Err<E> {
-  return new Err(error);
-}
-
-/**
- * Wraps a potentially throwing function in a Result.
- * @param fn - The function to execute
- * @param mapError - Optional function to transform the caught error
- */
-export function fromThrowable<T, E = unknown>(
+function fromThrowable<T, E = unknown>(
   fn: () => T,
-  mapError?: (error: unknown) => E
+  mapError?: (error: unknown) => E,
 ): Result<T, E> {
   try {
     return ok(fn());
   } catch (e) {
-    return err(mapError ? mapError(e) : (e as E));
+    return err(mapError ? mapError(e) : e as E);
   }
 }
 
 /**
- * Wraps a Promise in a Result, catching any rejection.
- * @param promise - The Promise to await
- * @param mapError - Optional function to transform the caught error
+ * Wraps a Promise into a Promise<Result<T, E>>.
  */
-export async function fromPromise<T, E = unknown>(
+async function fromPromise<T, E = unknown>(
   promise: Promise<T>,
-  mapError?: (error: unknown) => E
+  mapError?: (error: unknown) => E,
 ): Promise<Result<T, E>> {
   try {
     return ok(await promise);
   } catch (e) {
-    return err(mapError ? mapError(e) : (e as E));
+    return err(mapError ? mapError(e) : e as E);
   }
 }
+
+export const Result = { ok, err, fromThrowable, fromPromise };
