@@ -97,4 +97,20 @@ async function fromPromise<T, E = unknown>(
   }
 }
 
-export const Result = { ok, err, fromThrowable, fromPromise };
+/**
+ * Collects an array of Results into a single Result.
+ * Returns Ok with all values if every Result is Ok,
+ * or Err with the first encountered error.
+ */
+function all<T, E>(results: readonly Result<T, E>[]): Result<T[], E> {
+  const values: T[] = [];
+  for (const result of results) {
+    if (result._tag === 'Err') {
+      return result as unknown as Err<E>;
+    }
+    values.push((result as Ok<T>).value);
+  }
+  return ok(values);
+}
+
+export const Result = { ok, err, fromThrowable, fromPromise, all };

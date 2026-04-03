@@ -70,4 +70,20 @@ function fromNullable<T>(value: T | null | undefined): Option<NonNullable<T>> {
   return value == null ? none : some(value as NonNullable<T>);
 }
 
-export const Option = { some, none, fromNullable };
+/**
+ * Collects an array of Options into a single Option.
+ * Returns Some with all values if every Option is Some,
+ * or None if any Option is None.
+ */
+function all<T>(options: readonly Option<T>[]): Option<T[]> {
+  const values: T[] = [];
+  for (const option of options) {
+    if (option._tag === 'None') {
+      return none;
+    }
+    values.push((option as Some<T>).value);
+  }
+  return some(values);
+}
+
+export const Option = { some, none, fromNullable, all };

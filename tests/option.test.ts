@@ -85,3 +85,32 @@ describe('Option.fromNullable', () => {
     expect(Option.fromNullable('').isSome()).toBe(true);
   });
 });
+
+describe('Option.all', () => {
+  it('returns Some with all values when all are Some', () => {
+    const o = Option.all([Option.some(1), Option.some(2), Option.some(3)]);
+    expect(o.isSome()).toBe(true);
+    expect((o as any).value).toEqual([1, 2, 3]);
+  });
+
+  it('returns None when any option is None', () => {
+    const o = Option.all([Option.some(1), none, Option.some(3)]);
+    expect(o.isNone()).toBe(true);
+  });
+
+  it('returns None immediately on first None', () => {
+    const o = Option.all([none, Option.some(2)]);
+    expect(o.isNone()).toBe(true);
+  });
+
+  it('returns Some with empty array for empty input', () => {
+    const o = Option.all([]);
+    expect(o.isSome()).toBe(true);
+    expect((o as any).value).toEqual([]);
+  });
+
+  it('works with single Some', () => {
+    const o = Option.all([Option.some(42)]);
+    expect((o as any).value).toEqual([42]);
+  });
+});

@@ -115,3 +115,33 @@ describe('Result.fromPromise', () => {
     expect((r as any).error).toBe('boom');
   });
 });
+
+describe('Result.all', () => {
+  it('returns Ok with all values when all succeed', () => {
+    const r = Result.all([Result.ok(1), Result.ok(2), Result.ok(3)]);
+    expect(r.isOk()).toBe(true);
+    expect((r as any).value).toEqual([1, 2, 3]);
+  });
+
+  it('returns Err with first error when any fails', () => {
+    const r = Result.all([Result.ok(1), Result.err('fail'), Result.ok(3)]);
+    expect(r.isErr()).toBe(true);
+    expect((r as any).error).toBe('fail');
+  });
+
+  it('returns first error even if later items also fail', () => {
+    const r = Result.all([Result.err('first'), Result.err('second')]);
+    expect((r as any).error).toBe('first');
+  });
+
+  it('returns Ok with empty array for empty input', () => {
+    const r = Result.all([]);
+    expect(r.isOk()).toBe(true);
+    expect((r as any).value).toEqual([]);
+  });
+
+  it('works with single Ok', () => {
+    const r = Result.all([Result.ok(42)]);
+    expect((r as any).value).toEqual([42]);
+  });
+});
