@@ -14,6 +14,8 @@ export interface Ok<T> {
   flatMap<U, F>(fn: (value: T) => Result<U, F>): Result<U, F>;
   mapErr<F>(fn: (error: never) => F): Ok<T>;
   orElse<U, F>(fn: (error: never) => Result<U, F>): Ok<T>;
+  andTee(fn: (value: T) => void): Ok<T>;
+  orTee(fn: (error: never) => void): Ok<T>;
   unwrapOr(_fallback: T): T;
   match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U;
 }
@@ -27,6 +29,8 @@ export interface Err<E> {
   flatMap<U, F>(fn: (value: never) => Result<U, F>): Err<E>;
   mapErr<F>(fn: (error: E) => F): Err<F>;
   orElse<T, F>(fn: (error: E) => Result<T, F>): Result<T, F>;
+  andTee(fn: (value: never) => void): Err<E>;
+  orTee(fn: (error: E) => void): Err<E>;
   unwrapOr<T>(fallback: T): T;
   match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U;
 }
@@ -51,6 +55,8 @@ function ok<T>(value: T): Ok<T> {
     flatMap<U, F>(fn: (value: T) => Result<U, F>): Result<U, F> { return fn(value); },
     mapErr<F>(_fn: (error: never) => F): Ok<T> { return self; },
     orElse<U, F>(_fn: (error: never) => Result<U, F>): Ok<T> { return self; },
+    andTee(fn: (value: T) => void): Ok<T> { fn(value); return self; },
+    orTee(_fn: (error: never) => void): Ok<T> { return self; },
     unwrapOr(_fallback: T): T { return value; },
     match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U { return cases.ok(value); },
   };
@@ -67,6 +73,8 @@ function err<E>(error: E): Err<E> {
     flatMap<U, F>(_fn: (value: never) => Result<U, F>): Err<E> { return self; },
     mapErr<F>(fn: (error: E) => F): Err<F> { return err(fn(error)); },
     orElse<T, F>(fn: (error: E) => Result<T, F>): Result<T, F> { return fn(error); },
+    andTee(_fn: (value: never) => void): Err<E> { return self; },
+    orTee(fn: (error: E) => void): Err<E> { fn(error); return self; },
     unwrapOr<T>(fallback: T): T { return fallback; },
     match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U { return cases.err(error); },
   };

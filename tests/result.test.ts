@@ -179,3 +179,47 @@ describe('Result.all', () => {
     expect((r as any).value).toEqual([42]);
   });
 });
+
+describe('Result andTee / orTee', () => {
+  it('andTee calls fn with value on Ok and returns same Ok', () => {
+    const calls: number[] = [];
+    const r = Result.ok(42).andTee(v => calls.push(v));
+    expect(calls).toEqual([42]);
+    expect(r.isOk()).toBe(true);
+    expect((r as any).value).toBe(42);
+  });
+
+  it('andTee does not call fn on Err and returns same Err', () => {
+    const calls: unknown[] = [];
+    const r = Result.err('oops').andTee(v => calls.push(v));
+    expect(calls).toEqual([]);
+    expect(r.isErr()).toBe(true);
+    expect((r as any).error).toBe('oops');
+  });
+
+  it('orTee calls fn with error on Err and returns same Err', () => {
+    const calls: string[] = [];
+    const r = Result.err('fail').orTee(e => calls.push(e));
+    expect(calls).toEqual(['fail']);
+    expect(r.isErr()).toBe(true);
+    expect((r as any).error).toBe('fail');
+  });
+
+  it('orTee does not call fn on Ok and returns same Ok', () => {
+    const calls: unknown[] = [];
+    const r = Result.ok(99).orTee(e => calls.push(e));
+    expect(calls).toEqual([]);
+    expect(r.isOk()).toBe(true);
+    expect((r as any).value).toBe(99);
+  });
+
+  it('andTee and orTee preserve chain continuity', () => {
+    const log: string[] = [];
+    const result = Result.ok(10)
+      .andTee(v => log.push(`ok:${v}`))
+      .map(v => v * 2)
+      .orTee(e => log.push(`err:${e}`));
+    expect(log).toEqual(['ok:10']);
+    expect((result as any).value).toBe(20);
+  });
+});

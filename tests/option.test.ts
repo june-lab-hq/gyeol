@@ -114,3 +114,45 @@ describe('Option.all', () => {
     expect((o as any).value).toEqual([42]);
   });
 });
+
+describe('Option andTee / orTee', () => {
+  it('andTee calls fn with value on Some and returns same Some', () => {
+    const calls: number[] = [];
+    const o = Option.some(42).andTee(v => calls.push(v));
+    expect(calls).toEqual([42]);
+    expect(o.isSome()).toBe(true);
+    expect((o as any).value).toBe(42);
+  });
+
+  it('andTee does not call fn on None and returns None', () => {
+    const calls: unknown[] = [];
+    const o = Option.none.andTee(v => calls.push(v));
+    expect(calls).toEqual([]);
+    expect(o.isNone()).toBe(true);
+  });
+
+  it('orTee calls fn on None and returns None', () => {
+    let called = false;
+    const o = Option.none.orTee(() => { called = true; });
+    expect(called).toBe(true);
+    expect(o.isNone()).toBe(true);
+  });
+
+  it('orTee does not call fn on Some and returns same Some', () => {
+    let called = false;
+    const o = Option.some(7).orTee(() => { called = true; });
+    expect(called).toBe(false);
+    expect(o.isSome()).toBe(true);
+    expect((o as any).value).toBe(7);
+  });
+
+  it('andTee and orTee preserve chain continuity', () => {
+    const log: string[] = [];
+    const result = Option.some(5)
+      .andTee(v => log.push(`some:${v}`))
+      .map(v => v * 3)
+      .orTee(() => log.push('none'));
+    expect(log).toEqual(['some:5']);
+    expect((result as any).value).toBe(15);
+  });
+});

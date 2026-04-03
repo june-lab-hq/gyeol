@@ -12,6 +12,8 @@ export interface Some<T> {
   isNone(): boolean;
   map<U>(fn: (value: T) => U): Some<U>;
   flatMap<U>(fn: (value: T) => Option<U>): Option<U>;
+  andTee(fn: (value: T) => void): Some<T>;
+  orTee(fn: () => void): Some<T>;
   unwrapOr(_fallback: T): T;
   match<U>(cases: { some: (value: T) => U; none: () => U }): U;
 }
@@ -22,6 +24,8 @@ export interface None {
   isNone(): boolean;
   map<U>(fn: (value: never) => U): None;
   flatMap<U>(fn: (value: never) => Option<U>): None;
+  andTee(fn: (value: never) => void): None;
+  orTee(fn: () => void): None;
   unwrapOr<T>(fallback: T): T;
   match<U>(cases: { some: (value: never) => U; none: () => U }): U;
 }
@@ -44,6 +48,8 @@ function some<T>(value: T): Some<T> {
     isNone() { return false; },
     map<U>(fn: (value: T) => U): Some<U> { return some(fn(value)); },
     flatMap<U>(fn: (value: T) => Option<U>): Option<U> { return fn(value); },
+    andTee(fn: (value: T) => void): Some<T> { fn(value); return self; },
+    orTee(_fn: () => void): Some<T> { return self; },
     unwrapOr(_fallback: T): T { return value; },
     match<U>(cases: { some: (value: T) => U; none: () => U }): U { return cases.some(value); },
   };
@@ -56,6 +62,8 @@ const noneInstance: None = {
   isNone() { return true; },
   map<U>(_fn: (value: never) => U): None { return noneInstance; },
   flatMap<U>(_fn: (value: never) => Option<U>): None { return noneInstance; },
+  andTee(_fn: (value: never) => void): None { return noneInstance; },
+  orTee(fn: () => void): None { fn(); return noneInstance; },
   unwrapOr<T>(fallback: T): T { return fallback; },
   match<U>(cases: { some: (value: never) => U; none: () => U }): U { return cases.none(); },
 };
