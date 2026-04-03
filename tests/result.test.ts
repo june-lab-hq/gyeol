@@ -180,6 +180,31 @@ describe('Result.all', () => {
   });
 });
 
+describe('Result.allSettled', () => {
+  it('returns Ok with all values when all succeed', () => {
+    const r = Result.allSettled([Result.ok(1), Result.ok(2), Result.ok(3)]);
+    expect(r.isOk()).toBe(true);
+    expect((r as any).value).toEqual([1, 2, 3]);
+  });
+
+  it('returns Err with all errors when any fail', () => {
+    const r = Result.allSettled([Result.ok(1), Result.err('e1'), Result.err('e2')]);
+    expect(r.isErr()).toBe(true);
+    expect((r as any).error).toEqual(['e1', 'e2']);
+  });
+
+  it('collects all errors, not just the first', () => {
+    const r = Result.allSettled([Result.err('a'), Result.err('b'), Result.err('c')]);
+    expect((r as any).error).toEqual(['a', 'b', 'c']);
+  });
+
+  it('returns Ok with empty array for empty input', () => {
+    const r = Result.allSettled([]);
+    expect(r.isOk()).toBe(true);
+    expect((r as any).value).toEqual([]);
+  });
+});
+
 describe('Result unwrap / expect / unwrapErr', () => {
   it('unwrap returns value on Ok', () => {
     expect(Result.ok(42).unwrap()).toBe(42);

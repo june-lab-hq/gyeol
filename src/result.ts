@@ -137,4 +137,22 @@ function all<T, E>(results: readonly Result<T, E>[]): Result<T[], E> {
   return ok(values);
 }
 
-export const Result = { ok, err, fromThrowable, fromPromise, all };
+/**
+ * Collects an array of Results, gathering all errors.
+ * Returns Ok with all values if every Result is Ok,
+ * or Err with an array of all encountered errors.
+ */
+function allSettled<T, E>(results: readonly Result<T, E>[]): Result<T[], E[]> {
+  const values: T[] = [];
+  const errors: E[] = [];
+  for (const result of results) {
+    if (result._tag === 'Err') {
+      errors.push((result as Err<E>).error);
+    } else {
+      values.push((result as Ok<T>).value);
+    }
+  }
+  return errors.length > 0 ? err(errors) : ok(values);
+}
+
+export const Result = { ok, err, fromThrowable, fromPromise, all, allSettled };
