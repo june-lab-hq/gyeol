@@ -116,6 +116,40 @@ describe('Result.fromPromise', () => {
   });
 });
 
+describe('Result.orElse', () => {
+  it('Ok passes through without calling fn', () => {
+    const called = { value: false };
+    const r = Result.ok(42).orElse(() => { called.value = true; return Result.err('other'); });
+    expect(r.isOk()).toBe(true);
+    expect((r as any).value).toBe(42);
+    expect(called.value).toBe(false);
+  });
+
+  it('Err recovers to Ok via fn', () => {
+    const r = Result.err('network error').orElse(err => {
+      if (err === 'network error') return Result.ok('cached');
+      return Result.err(err);
+    });
+    expect(r.isOk()).toBe(true);
+    expect((r as any).value).toBe('cached');
+  });
+
+  it('Err forwards unrecoverable error', () => {
+    const r = Result.err('fatal').orElse(err => {
+      if (err === 'network error') return Result.ok('cached');
+      return Result.err(err);
+    });
+    expect(r.isErr()).toBe(true);
+    expect((r as any).error).toBe('fatal');
+  });
+
+  it('Err can transform error type via fn', () => {
+    const r = Result.err(404).orElse(code => Result.err(`HTTP ${code}`));
+    expect(r.isErr()).toBe(true);
+    expect((r as any).error).toBe('HTTP 404');
+  });
+});
+
 describe('Result.all', () => {
   it('returns Ok with all values when all succeed', () => {
     const r = Result.all([Result.ok(1), Result.ok(2), Result.ok(3)]);

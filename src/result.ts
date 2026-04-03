@@ -13,6 +13,7 @@ export interface Ok<T> {
   map<U>(fn: (value: T) => U): Ok<U>;
   flatMap<U, F>(fn: (value: T) => Result<U, F>): Result<U, F>;
   mapErr<F>(fn: (error: never) => F): Ok<T>;
+  orElse<U, F>(fn: (error: never) => Result<U, F>): Ok<T>;
   unwrapOr(_fallback: T): T;
   match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U;
 }
@@ -25,6 +26,7 @@ export interface Err<E> {
   map<U>(fn: (value: never) => U): Err<E>;
   flatMap<U, F>(fn: (value: never) => Result<U, F>): Err<E>;
   mapErr<F>(fn: (error: E) => F): Err<F>;
+  orElse<T, F>(fn: (error: E) => Result<T, F>): Result<T, F>;
   unwrapOr<T>(fallback: T): T;
   match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U;
 }
@@ -48,6 +50,7 @@ function ok<T>(value: T): Ok<T> {
     map<U>(fn: (value: T) => U): Ok<U> { return ok(fn(value)); },
     flatMap<U, F>(fn: (value: T) => Result<U, F>): Result<U, F> { return fn(value); },
     mapErr<F>(_fn: (error: never) => F): Ok<T> { return self; },
+    orElse<U, F>(_fn: (error: never) => Result<U, F>): Ok<T> { return self; },
     unwrapOr(_fallback: T): T { return value; },
     match<U>(cases: { ok: (value: T) => U; err: (error: never) => U }): U { return cases.ok(value); },
   };
@@ -63,6 +66,7 @@ function err<E>(error: E): Err<E> {
     map<U>(_fn: (value: never) => U): Err<E> { return self; },
     flatMap<U, F>(_fn: (value: never) => Result<U, F>): Err<E> { return self; },
     mapErr<F>(fn: (error: E) => F): Err<F> { return err(fn(error)); },
+    orElse<T, F>(fn: (error: E) => Result<T, F>): Result<T, F> { return fn(error); },
     unwrapOr<T>(fallback: T): T { return fallback; },
     match<U>(cases: { ok: (value: never) => U; err: (error: E) => U }): U { return cases.err(error); },
   };
